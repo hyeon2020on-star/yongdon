@@ -129,13 +129,19 @@ function pig(won){const n=Math.min(24,Math.ceil(won/1000)),X=[56,80,104],B=[89,8
 
 /* 간식 뇌그림: list = [{k, v}] 큰 것부터. 서로 떨어진 영역이고 넓이가 금액에 비례하며 그림도 같이 커진다 */
 const memo={};
-function brain(list){const key=JSON.stringify(list);if(memo[key])return memo[key];const T=list.reduce((n,x)=>n+x.v,0),cx=196,cy=128,rx=134,ry=92,s=list.map(x=>({...x}));
+function brain(list){const key=JSON.stringify(list);if(memo[key])return memo[key];const T=list.reduce((n,x)=>n+x.v,0),cx=184,cy=143,rx=128,ry=90,s=list.map(x=>({...x}));
  for(let R=ry;R>30;R*=.97){s.forEach((q,i)=>{q.r=Math.max(11,Math.min(ry-6,R*1.12*Math.sqrt(q.v/T)));const a=i*2.4+2.8,d=s.length>1?.6:0;q.x=cx+rx*d*Math.cos(a);q.y=cy+ry*d*Math.sin(a)});let bad=1;
   for(let it=0;it<250&&bad;it++){bad=0;for(const q of s)for(const o of s)if(o!==q){const dx=q.x-o.x||.1,dy=q.y-o.y,d=Math.hypot(dx,dy),m=q.r+o.r+7-d;if(m>.5){bad=1;q.x+=dx/d*m*.5;q.y+=dy/d*m*.5}}
    for(const q of s){const u=Math.max(1,rx-q.r-3),w=Math.max(1,ry-q.r-3),e=Math.hypot((q.x-cx)/u,(q.y-cy)/w);if(e>1.02){bad=1;q.x=cx+(q.x-cx)/e;q.y=cy+(q.y-cy)/e}}}
   if(!bad)break}
- let d='';for(let i=0;i<=144;i++){const a=i/144*2*Math.PI,k=1.02+.055*Math.abs(Math.sin(a*8));d+=(i?'L':'M')+(cx+rx*k*Math.cos(a)).toFixed(1)+' '+(cy+ry*k*Math.sin(a)).toFixed(1)}
- const blob=q=>{let o='';for(let i=0;i<=60;i++){const a=i/60*2*Math.PI,k=q.r*(1+.035*Math.sin(a*5+q.x));o+=(i?'L':'M')+(q.x+k*Math.cos(a)).toFixed(1)+' '+(q.y+k*Math.sin(a)).toFixed(1)}const t=q.r>=26,z=q.r*(t?1.12:1.4),f=Math.max(12,q.r*.3);
-  return p(o+'z',S[q.k][3],'stroke="#fff" stroke-width="3"')+`<svg x="${(q.x-z/2).toFixed(1)}" y="${(q.y-z/2-(t?q.r*.2:0)).toFixed(1)}" width="${z.toFixed(1)}" height="${z.toFixed(1)}" viewBox="0 0 100 100">${S[q.k][2]}</svg>`+(t?`<text x="${q.x.toFixed(1)}" y="${(q.y+q.r*.72).toFixed(1)}" text-anchor="middle" font-size="${f.toFixed(1)}" fill="#fff" font-family="Jua,'Noto Sans KR','Noto Sans CJK KR',sans-serif">${q.v.toLocaleString('ko-KR')}원</text>`:'')};
- return memo[key]=svg(`<path d="M196 6C96 6 32 62 34 142c1 40 20 66 42 88 10 12 12 26 10 50h168c-2-16 4-26 20-28l34 0c20-2 26-14 24-30l-1-10 10-8-8-10 8-6c6-4 26-6 22-16-4-12-20-24-24-46C335 52 286 6 196 6z" fill="#ffe0c2"/><path d="M196 6C96 6 32 62 34 142c1 14 4 27 8 38 10-60 60-140 160-140 70 0 110 30 134 74C328 46 282 6 196 6z" fill="#4a3020"/><path d="${d}" fill="#ffd3dc" stroke="#fff" stroke-width="6"/>${l('M84 100q20-20 40 0t40-4M230 56q20 16 40 0t30 16M96 172q20 18 44 2t44 8M220 184q24-16 44 0t40-12M160 56q-10 20 8 34M210 110q24 0 26 22','#f0a3b5',4)}${s.map(blob).join('')}${l('M282 252q12-2 22-10','#b8573a',4)}`,'14 0 352 282')}
+ // 가운데가 185인 좌우 대칭 얼굴. 머리카락의 바깥선은 얼굴 옆선을 그대로 따라간다
+ const blob=q=>{const t=q.r>=28,z=q.r*(t?1.2:1.5),f=Math.min(q.r*.3,q.r*1.15/(q.v.toLocaleString('ko-KR').length*.55+.9));return c(q.x.toFixed(1),q.y.toFixed(1),q.r.toFixed(1),'#fff','stroke="#ff9db6" stroke-width="4"')+`<svg x="${(q.x-z/2).toFixed(1)}" y="${(q.y-z/2-(t?q.r*.22:0)).toFixed(1)}" width="${z.toFixed(1)}" height="${z.toFixed(1)}" viewBox="0 0 100 100">${S[q.k][2]}</svg>`+(t?`<text x="${q.x.toFixed(1)}" y="${(q.y+q.r*.66).toFixed(1)}" text-anchor="middle" font-size="${f.toFixed(1)}" fill="#4a2a35" font-family="Jua,'Noto Sans KR','Noto Sans CJK KR',sans-serif">${q.v.toLocaleString('ko-KR')}원</text>`:'')};
+ const ear=x=>c(x,340,22,'#ffd2ad')+c(x,340,11,'#f5b38f'),eye=x=>el(x,344,8,9.5,'#3a2a22')+c(x+3,340,3,'#fff');
+ return memo[key]=svg(el(185,432,100,8,'#0002')+ear(62)+ear(308)
+  +p('M70 258C60 290 58 326 66 352C80 402 130 428 185 428S290 402 304 352C312 326 310 290 300 258z','#ffe3c8')
+  +p('M70 184C30 174 28 124 62 112 54 72 100 46 132 64 150 30 208 28 226 58 262 38 308 64 302 102 338 118 336 172 300 184 296 230 250 262 185 262S74 230 70 184z','#ffc2d2','stroke="#ff8fab" stroke-width="6" stroke-linejoin="round"')
+  +l('M88 92q14-14 28 0M286 90q14 4 12 20M52 146q-8 8 0 18M320 142q8 10 0 22M182 50q8-10 18 2M112 232q10-8 22 0M236 232q10 10 22 0','#ff8fab',5)+s.map(blob).join('')
+  +p('M64 340C54 306 56 276 68 250q12 12 24 0 14 13 31 0 14 13 31 0 15 13 31 0 15 13 31 0 14 13 31 0 14 13 31 0 12 12 24 0C314 276 316 306 306 340C298 328 294 314 292 300C262 312 224 316 185 316S108 312 78 300C76 314 72 328 64 340z','#7a4a2a')
+  +l('M112 282q8 10 6 20M185 280v20M258 282q-8 10-6 20','#5f3820',4)
+  +eye(149)+eye(221)+el(126,366,13,8,'#ff9db0')+el(244,366,13,8,'#ff9db0')+p('M170 364h30q-2 20-15 20t-15-20z','#c7455b')+el(185,380,8,4,'#ff9db0'),'20 14 330 428')}
 return{svg,G,S,Z,guess,room,pig,brain}})();
