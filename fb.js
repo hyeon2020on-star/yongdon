@@ -1,0 +1,47 @@
+// 로그인과 저장소 (Firebase)
+const V='13.5.1',B=`https://www.gstatic.com/firebasejs/${V}/firebase-`;
+const FBX=(async()=>{
+  if(!window.FB)return null;
+  const[a,u,f]=await Promise.all([import(B+'app.js'),import(B+'auth.js'),import(B+'firestore.js')]);
+  const app=a.initializeApp(window.FB),auth=u.getAuth(app),fs=f.getFirestore(app),emu=window.FB_EMU;
+  if(emu){u.connectAuthEmulator(auth,'http://127.0.0.1:9099',{disableWarnings:true});f.connectFirestoreEmulator(fs,'127.0.0.1',8080)}
+  const d=p=>f.doc(fs,p),get=async p=>{const s=await f.getDoc(d(p));return s.exists()?s.data():null};
+  const rnd=()=>[...crypto.getRandomValues(new Uint8Array(12))].map(x=>x.toString(16).padStart(2,'0')).join('');
+  const norm=s=>s.normalize('NFC').replace(/\s/g,'').toLowerCase();
+  const hash=async s=>[...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode('yongdon|'+norm(s))))].map(x=>x.toString(16).padStart(2,'0')).join('').slice(0,40);
+  // 인터넷이 잠시 느려도 화면이 멈추지 않게, 6초가 지나면 저장 대기로 넘긴다
+  const wait=p=>Promise.race([p,new Promise(r=>setTimeout(r,6000))]);
+  const online=()=>{if(navigator.onLine===false)throw{code:'offline'}};
+  const X={me:null,
+    hasOwner:async()=>!!await get('app/owner'),
+    watch(cb){return u.onAuthStateChanged(auth,cb)},
+    async role(user){const o=await get('app/owner');if(o?.uid===user.uid)return{role:'par'};
+      const m=await get('members/'+user.uid);if(m)return{role:'kid',kid:m.kid};
+      if(!o&&!/@kid\./.test(user.email||'')){await f.setDoc(d('app/owner'),{uid:user.uid});return{role:'par'}}return null},
+    async login(id,pw){let e=id;if(!id.includes('@')){const l=await get('logins/'+await hash(id));if(!l)throw{code:'auth/invalid-credential'};e=l.e}
+      await u.signInWithEmailAndPassword(auth,e,pw)},
+    signup:(e,p)=>u.createUserWithEmailAndPassword(auth,e,p),
+    reset:e=>{auth.languageCode='ko';return u.sendPasswordResetEmail(auth,e)},
+    logout:()=>u.signOut(auth),
+    // 이름이 바뀌거나 비밀번호를 새로 정할 때 아이 계정을 맞춘다. 비밀번호를 바꾸면 옛 계정은 바로 못 쓰게 된다
+    async account(k,name,pw){online();const h=await hash(name),old=await get('accts/'+k),own=await get('logins/'+h);
+      if(own&&old?.h!==h)throw{code:'dup'};if(!old&&!pw)return;
+      let e=old?.e,uid=old?.uid;const b=f.writeBatch(fs);
+      if(pw){e=rnd()+'@kid.'+window.FB.projectId+'.firebaseapp.com';const a2=a.initializeApp(window.FB,'mk'+rnd());
+        try{const au=u.initializeAuth(a2,{persistence:u.inMemoryPersistence});if(emu)u.connectAuthEmulator(au,'http://127.0.0.1:9099',{disableWarnings:true});
+          uid=(await u.createUserWithEmailAndPassword(au,e,pw)).user.uid;await u.signOut(au)}finally{a.deleteApp(a2).catch(()=>{})}
+        if(old)b.delete(d('members/'+old.uid));b.set(d('members/'+uid),{kid:k})}
+      if(old&&old.h!==h)b.delete(d('logins/'+old.h));
+      b.set(d('logins/'+h),{e});b.set(d('accts/'+k),{h,e,uid});await b.commit()},
+    put(col,id,data){online();return wait(f.setDoc(d(col+'/'+id),data,{merge:true}))},
+    listen(me,on,bad){const c=n=>f.collection(fs,n),all=s=>Object.fromEntries(s.docs.map(x=>[x.id,x.data()])),L=[];
+      const w=(col,ref,m)=>L.push(f.onSnapshot(ref,s=>on(col,m(s)),bad));
+      w('app',d('app/cfg'),s=>s.exists()?{cfg:s.data()}:{});w('chores',c('chores'),all);
+      if(me.role==='par'){w('kids',c('kids'),all);w('ledger',c('ledger'),all)}
+      else{w('kids',d('kids/'+me.kid),s=>s.exists()?{[s.id]:s.data()}:{});w('ledger',f.query(c('ledger'),f.where('k','==',me.kid)),all)}
+      return()=>L.forEach(x=>x())},
+    pic:async id=>(await get('pics/'+id))?.d||'',
+    async addPic(k,url){online();const id=rnd();await f.setDoc(d('pics/'+id),{k,d:url});return id},
+    delPic:id=>f.deleteDoc(d('pics/'+id))};
+  return X})();
+window.FBX=FBX;FBX.catch(()=>{});

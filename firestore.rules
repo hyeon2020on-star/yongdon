@@ -1,0 +1,76 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{db}/documents {
+    function D(c, i) { return get(/databases/$(db)/documents/$(c)/$(i)).data; }
+    function in_() { return request.auth != null; }
+    // 부모님: 맨 처음 등록한 계정 하나
+    function par() { return in_() && exists(/databases/$(db)/documents/app/owner)
+      && get(/databases/$(db)/documents/app/owner).data.uid == request.auth.uid; }
+    // 아이: 부모님이 만들어 준 계정
+    function mem() { return /databases/$(db)/documents/members/$(request.auth.uid); }
+    function kid(k) { return in_() && exists(mem()) && get(mem()).data.kid == k; }
+    function anyKid() { return in_() && exists(mem()); }
+
+    match /app/owner {
+      allow get: if true;
+      allow create: if in_() && request.auth.token.email != null
+        && request.resource.data.keys().hasOnly(['uid']) && request.resource.data.uid == request.auth.uid;
+    }
+    match /app/cfg { allow get: if par() || anyKid(); allow write: if par(); }
+    match /members/{uid} { allow get: if par() || (in_() && request.auth.uid == uid); allow write: if par(); }
+    match /logins/{h} { allow get: if true; allow write: if par(); }
+    match /accts/{k} { allow read, write: if par(); }
+    match /chores/{c} { allow read: if par() || anyKid(); allow write: if par(); }
+
+    match /kids/{k} {
+      allow read, write: if par();
+      allow get: if kid(k);
+      allow update: if kid(k) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['goal', 'goals', 'zoo']);
+    }
+
+    match /ledger/{id} {
+      allow read, write: if par();
+      allow get: if in_() && resource == null;
+      allow read: if kid(resource.data.k);
+      allow create: if kid(request.resource.data.k) && id == request.resource.data.k + '-' + request.resource.data.m
+        && request.resource.data.keys().hasOnly(['k', 'm', 'e', 'last'])
+        && request.resource.data.e.keys().hasOnly([request.resource.data.last])
+        && fresh(request.resource.data.k, request.resource.data.m, request.resource.data.last, request.resource.data.e[request.resource.data.last]);
+      allow update: if kid(resource.data.k)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['e', 'last'])
+        && request.resource.data.e.diff(resource.data.e).affectedKeys().hasOnly([request.resource.data.last])
+        && (request.resource.data.last in resource.data.e
+          ? edit(resource.data.e[request.resource.data.last], request.resource.data.e[request.resource.data.last])
+          : fresh(request.resource.data.k, request.resource.data.m, request.resource.data.last, request.resource.data.e[request.resource.data.last]));
+    }
+    // 아이가 새로 적을 수 있는 기록
+    function n(e, a) { return e.mv.get(a, 0); }
+    function notFuture(m) { return int(m[0:4]) * 12 + int(m[5:7]) <= (request.time + duration.value(9, 'h')).year() * 12 + (request.time + duration.value(9, 'h')).month(); }
+    function fresh(k, m, id, e) {
+      return e.mv.keys().hasOnly(['g', 's', 'j', 'v']) && (
+        (e.t == 'job' && e.mv.keys().hasOnly(['j']) && e.mv.j == D('chores', e.c).amt
+          && (e.st == 'wait' || (e.st == 'ok' && D('app', 'cfg').approve == false)))
+        || (e.t == 'spend' && e.st == 'ok' && e.mv.keys().hasOnly(['s']) && e.mv.s < 0)
+        || (e.t == 'buy' && e.st == 'wait' && e.mv.keys().hasOnly(['g']) && e.mv.g < 0)
+        || (e.t == 'gset' && e.st == 'ok' && e.mv.size() == 0)
+        || (e.t == 'move' && e.st == 'ok' && n(e, 'g') + n(e, 's') + n(e, 'j') + n(e, 'v') == 0
+          && n(e, 'g') >= 0 && n(e, 's') >= 0 && n(e, 'j') <= 0)
+        || (e.t == 'alloc' && e.st == 'ok' && id == 'alloc' && m >= D('kids', k).start && notFuture(m) && e.amt == D('kids', k).allow
+          && e.bonus >= 0 && n(e, 'g') >= 0 && n(e, 's') >= 0 && n(e, 'v') >= 0 && n(e, 'j') == 0
+          && n(e, 'g') + n(e, 's') + n(e, 'v') == e.amt + e.bonus
+          && n(e, 's') * 100 <= e.amt * D('app', 'cfg').snackMax
+          && (D('app', 'cfg').bonusBase != 'month' || e.bonus * 100 <= e.amt * D('app', 'cfg').bonusPct)));
+    }
+    // 이미 있는 기록은 알림을 읽었다고 표시하거나 취소만 할 수 있다
+    function edit(a, b) {
+      return b.diff(a).affectedKeys().hasOnly(['st', 'nt']) && b.get('nt', 0) == (b.diff(a).affectedKeys().hasAny(['nt']) ? 0 : a.get('nt', 0))
+        && (b.st == a.st || (b.st == 'void' && a.t in ['spend', 'move', 'job', 'buy'] && (a.st == 'wait' || (a.st == 'ok' && a.t != 'buy'))));
+    }
+
+    match /pics/{p} {
+      allow read, delete: if par() || kid(resource.data.k);
+      allow create: if (par() || kid(request.resource.data.k)) && request.resource.data.keys().hasOnly(['k', 'd'])
+        && request.resource.data.d is string && request.resource.data.d.size() < 900000;
+    }
+  }
+}
