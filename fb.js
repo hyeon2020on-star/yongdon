@@ -50,6 +50,11 @@ const FBX=(async()=>{
       if(me.role==='par'){w('kids',c('kids'),all);w('ledger',c('ledger'),all)}
       else{w('kids',d('kids/'+me.kid),s=>s.exists()?{[s.id]:s.data()}:{});w('ledger',f.query(c('ledger'),f.where('k','==',me.kid)),all)}
       return()=>L.forEach(x=>x())},
+    idToken:()=>auth.currentUser?.getIdToken()||'',
+    // 이 기기로 알림 받기: 기기 주소(토큰)를 부모님 계정 아래에 적어 둔다. 규칙에서 부모님만 읽고 쓸 수 있는 자리다
+    async pushOn(name){const g=await import(B+'messaging.js');if(!await g.isSupported())throw{code:'nopush'};const r=await navigator.serviceWorker.register('push-sw.js');await navigator.serviceWorker.ready;
+      const t=await g.getToken(g.getMessaging(app),{serviceWorkerRegistration:r}),k='t'+(await hash(t)).slice(0,16);await f.setDoc(d('members/'+auth.currentUser.uid),{tk:{[k]:{t,n:name,ts:Date.now()}}},{merge:true});return k},
+    async pushOff(k){await f.setDoc(d('members/'+auth.currentUser.uid),{tk:{[k]:f.deleteField()}},{merge:true});const g=await import(B+'messaging.js');await g.deleteToken(g.getMessaging(app)).catch(()=>{})},
     pic:async id=>(await get('pics/'+id))?.d||'',
     async addPic(k,url){online();const id=rnd();await f.setDoc(d('pics/'+id),{k,d:url});return id},
     delPic:id=>f.deleteDoc(d('pics/'+id))};
