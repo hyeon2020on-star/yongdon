@@ -3,7 +3,8 @@
 <title>우리집 용돈 통장</title>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#ffd43b"><meta name="robots" content="noindex"><meta name="referrer" content="strict-origin-when-cross-origin"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-180.png"><meta name="apple-mobile-web-app-title" content="용돈 통장">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@400;500;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@400;500;700&display=swap" media="print" onload="this.media='all'">
+<link rel="modulepreload" href="fb.js?v=3"><link rel="modulepreload" href="https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js"><link rel="modulepreload" href="https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js"><link rel="modulepreload" href="https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js"><link rel="preconnect" href="https://firestore.googleapis.com" crossorigin><link rel="preconnect" href="https://identitytoolkit.googleapis.com" crossorigin><link rel="preconnect" href="https://securetoken.googleapis.com" crossorigin>
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#fff,#1b1812);--ink:light-dark(#211c12,#f8f0dc);--top:light-dark(#ffd43b,#3b2f06);--soft:light-dark(#fff4c7,#2c2719);--line:light-dark(#d9cfae,#544b33);--mute:light-dark(#645b45,#c2b799);--btn:light-dark(#211c12,#ffd43b);--btnt:light-dark(#fff,#211c12);--bad:light-dark(#b3261e,#ff9d92);
 --g:#d9432a;--s:#ffa8c5;--j:#2459cf;--v:#157a4f}
@@ -69,7 +70,7 @@ main.home>.in{display:flex;flex-direction:column}main.home .call{padding:12px 20
 <div id="demo" hidden><div class="in row sp"><span>예시로 둘러보는 중이에요. 여기서 한 일은 저장되지 않아요.</span><button class="t" data-a="demoOff">둘러보기 끝내기</button></div></div>
 <div id="app"><header class="band"><div class="in"><h1>우리집 용돈 통장</h1><p id="load" style="margin-top:10px">통장을 여는 중이에요…</p></div></header></div>
 <dialog id="dlg"></dialog><div id="toast" role="status"></div>
-<script src="config.js"></script><script src="art.js"></script><script type="module" src="fb.js?v=2"></script>
+<script src="config.js"></script><script src="art.js"></script><script type="module" src="fb.js?v=3"></script>
 <script>
 {
 const $=i=>document.getElementById(i),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
@@ -94,7 +95,12 @@ async function put(col,id,data){ // 있으면 합치고, 없으면 새로 만든
   // 아이는 한 번에 한 기록씩만 고칠 수 있다 (보안 규칙과 짝)
   if(col==='ledger'&&me.role==='kid'){const[kk]=[me.kid],m=id.slice(kk.length+1);for(const i in data.e)await fx.put(col,id,{k:kk,m,e:{[i]:data.e[i]},last:i});return}
   await fx.put(col,id,data)}
-async function act(fn,msg){if(busy)return;busy=true;try{const r=await fn();if(r===false)return;if(typeof r==='string'){toast(r);return}close();if(msg)toast(msg)}
+// 지난번 화면을 기기에 적어 두었다가 먼저 보여 주고, 연결되면 새 내용으로 바꾼다. 로그아웃하면 지운다
+let lv=false,wq=[],sv;const live=v=>{lv=v;if(v)wq.splice(0).forEach(f=>f())};
+const ready=()=>fake||lv?null:(toast('연결하는 중이에요…'),new Promise((r,j)=>{const t=setTimeout(()=>j(0),15000);wq.push(()=>{clearTimeout(t);toast('');r()})}));
+const snap={get(){try{return JSON.parse(localStorage.getItem('yd-snap')||'null')}catch{return null}},del(){clearTimeout(sv);try{localStorage.removeItem('yd-snap')}catch{}},
+  put(){clearTimeout(sv);sv=setTimeout(()=>{if(me&&lv)try{localStorage.setItem('yd-snap',JSON.stringify({me,real}))}catch{snap.del()}},400)}};
+async function act(fn,msg){if(busy)return;busy=true;try{await ready();const r=await fn();if(r===false)return;if(typeof r==='string'){toast(r);return}close();if(msg)toast(msg)}
   catch(e){toast(e&&e.code==='dup'?'같은 이름을 쓰는 아이가 있어요. 이름을 다르게 적어 주세요.':e&&e.code==='resource-exhausted'?'오늘 쓸 수 있는 저장량을 다 썼어요. 내일 다시 해 주세요.':'저장하지 못했어요. 인터넷 연결을 확인하고 다시 눌러 주세요.')}finally{busy=false;render()}}
 let tt;const toast=m=>{$('toast').textContent=m;clearTimeout(tt);tt=setTimeout(()=>$('toast').textContent='',3500)};
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
@@ -120,7 +126,7 @@ const save=(k,e,m=per(),id=uid())=>put('ledger',k+'-'+m,{k,m,e:{[id]:{ts:Date.no
 const setSt=(k,m,id,st,x)=>put('ledger',k+'-'+m,{e:{[id]:{st,...x}}});
 /* 그림에 쓰는 계산 */
 const gk=g=>AR.G[g?.ic]?g.ic:AR.guess(AR.G,g?.name),ck=e=>AR.S[e.cat]?e.cat:AR.guess(AR.S,e.memo);
-const pics={};const src=id=>{if(/^blob:/.test(id))return esc(id);if(!/^\w+$/.test(id||'')||!fx||fake)return'';
+const pics={};const src=id=>{if(/^blob:/.test(id))return esc(id);if(!/^\w+$/.test(id||'')||!me||fake)return'';
   if(!(id in pics)){pics[id]='';fx.pic(id).then(d=>{if(/^data:image\/jpeg;base64,[\w+/=]+$/.test(d)){pics[id]=d;render()}}).catch(()=>{delete pics[id]})}return pics[id]};
 const yt=u=>(/^https:\/\/(?:www\.|m\.)?(?:youtu\.be\/|youtube\.com\/(?:watch\?(?:.*&)?v=|shorts\/|embed\/))([\w-]{11})/.exec(u||'')||[])[1];
 const fillPic=(g,p)=>{const i=src(g.img),x=c=>i?`<img class="${c}" src="${i}" alt="">`:ic(AR.G,gk(g)).replace('<svg','<svg class="'+c+'"');return`<div class="fill" style="--p:${p}%" role="img" aria-label="${esc(g.name)}, ${cellT(p)}">${x('un')}${x('up')}</div>`};
@@ -291,7 +297,7 @@ function enter(role,kid){Object.assign(ui,{role,kid:kid||null,tab:'home'});rende
 const ent=b=>ents(b.k).find(e=>e.id===b.id&&e.m===b.m);
 /* 아이에게 뜨는 알림: nt가 1인 기록 */
 const shown=new Set();const newsOf=id=>ents(id).filter(e=>e.nt===1&&!shown.has(e.m+e.id));
-function news(){if(ui.role!=='kid'||!fake&&st0!=='in'||dlg.open||busy||!T().kids[ui.kid])return;const l=newsOf(ui.kid);if(l.length)openD('news',l.map(e=>[e.m,e.id]))}
+function news(){if(ui.role!=='kid'||!fake&&(st0!=='in'||!lv)||dlg.open||busy||!T().kids[ui.kid])return;const l=newsOf(ui.kid);if(l.length)openD('news',l.map(e=>[e.m,e.id]))}
 D.news=ids=>{const k=ui.kid,l=ids.map(([m,i])=>ents(k).find(e=>e.m===m&&e.id===i)).filter(Boolean),of=(t,s)=>l.filter(e=>e.t===t&&e.st===s),jb=of('job','ok'),by=of('buy','ok'),py=of('pay','ok'),ad=of('adj','ok'),gf=of('gift','ok'),no=l.filter(e=>e.st==='no'),amt=jb.reduce((n,e)=>n+num(e.mv.j),0);
   dlg.innerHTML=`<div class="news">${gf.length?`${ic(AR.G,'gift')}<h2>특별 용돈이 도착했어요!</h2><span class="n">+${won(gf.reduce((n,e)=>n+num(e.mv.g),0))}</span><p>목표통장에 더해졌어요.</p>${gf.filter(e=>e.memo!=='특별 용돈').map(e=>`<p><b>“${esc(e.memo)}”</b></p>`).join('')}`:''}${by.length?`${ic(AR.G,gk({name:by[0].memo,ic:by[0].ic}))}<h2>목표를 이뤘어요!</h2><p>부모님이 확인했어요. 드디어 <b>${by.map(e=>esc(e.memo)).join(', ')}</b> 차례예요.</p>`:''}${jb.length?`${by.length||gf.length?'':AR.pig(Math.max(3000,amt*8))}<h2>부모님이 확인했어요!</h2><span class="n">+${won(amt)}</span><p>일꾼통장에 용돈이 더해졌어요.</p><ul>${Object.entries(jb.reduce((o,e)=>(o[e.memo]=(o[e.memo]||0)+1,o),{})).map(([n,c])=>`<li>${esc(n)} ${c}번</li>`).join('')}</ul>`:''}${py.length?`<h2>카드통장에 ${won(py.reduce((n,e)=>n+num(e.amt),0))}이 들어왔어요</h2><p>이제 카드로 쓸 수 있어요.</p>`:''}${ad.length?`<h2>부모님이 금액을 바로잡았어요</h2><ul>${ad.map(e=>`<li>${esc(e.memo)}: ${K.filter(a=>num(e.mv?.[a])).map(a=>A[a]+' '+(num(e.mv[a])>0?'+':'−')+won(Math.abs(num(e.mv[a])))).join(', ')}</li>`).join('')}</ul>`:''}${no.length?`<h2>돌려보낸 일이 있어요</h2><p>${no.map(e=>esc(e.memo)).join(', ')}. 부모님께 이유를 여쭤 보세요.</p>`:''}<button data-a="seen">${jb.length||by.length||gf.length?'좋아요!':'알겠어요'}</button></div>`;onSub=null};
 async function marks(l,x){const g={};for(const e of l)(g[e.k+'-'+e.m]??={})[e.id]=x;for(const d in g)await put('ledger',d,{e:g[d]})}
@@ -327,21 +333,28 @@ function sample(){const t=blank(),now=new Date(),m=now.getFullYear()+'-'+p2(now.
 /* ---- 연결 ---- */
 const why=e=>({'auth/invalid-credential':'이름이나 비밀번호가 맞지 않아요.','auth/wrong-password':'이름이나 비밀번호가 맞지 않아요.','auth/user-not-found':'이름이나 비밀번호가 맞지 않아요.','auth/invalid-email':'이름이나 이메일을 확인해 주세요.','auth/too-many-requests':'여러 번 틀려서 잠시 잠겼어요. 조금 뒤에 다시 해 주세요.','auth/email-already-in-use':'이미 있는 이메일이에요. 들어가기를 눌러 주세요.','auth/weak-password':'비밀번호가 너무 쉬워요.','auth/operation-not-allowed':'Firebase에서 이메일/비밀번호 로그인을 켜 주세요.'})[e?.code]||'연결하지 못했어요. 인터넷을 확인하고 다시 해 주세요.';
 document.addEventListener('submit',e=>{if(e.target.id!=='cf')return;e.preventDefault();const m=t=>{$('qe').textContent=t},o={name:V('qn'),amt:num(V('qa')),max:Math.max(0,num(V('qm'))),k:V('qk'),o:Date.now()};if(!o.name)return m('할 일을 적어 주세요.');if(o.amt<=0)return m('금액을 적어 주세요.');m('');act(async()=>{await put('chores','c'+uid(),o);if($('qn'))$('qn').value=''},'약속을 추가했어요.')});
-document.addEventListener('submit',async e=>{if(e.target.id!=='lg')return;e.preventDefault();const id=V('li'),p=$('lp').value,m=t=>{if($('le'))$('le').textContent=t};if(!id||!p)return m('이름과 비밀번호를 적어 주세요.');$('lb').disabled=true;m('');
+document.addEventListener('submit',async e=>{if(e.target.id!=='lg')return;e.preventDefault();const id=V('li'),p=$('lp').value,m=t=>{if($('le'))$('le').textContent=t};if(!id||!p)return m('이름과 비밀번호를 적어 주세요.');$('lb').disabled=true;m('들어가는 중이에요…');
   try{await fx.login(id,p);if(id.includes('@'))keep(id,p);else try{names=[id,...names.filter(x=>x!==id)].slice(0,4);localStorage.setItem('yd-names',JSON.stringify(names))}catch{}}catch(x){m(why(x));if($('lb'))$('lb').disabled=false}});
 // 부모님 계정을 브라우저의 비밀번호 관리자에 저장하도록 물어보게 한다 (크롬 계열)
 const keep=(id,password)=>{try{if(window.PasswordCredential)navigator.credentials.store(new PasswordCredential({id,password,name:'우리집 용돈 통장'})).catch(()=>{})}catch{}};
 const show=s=>{st0=s;render.f=1;if(!fake)render()};
-async function go(){show('load');const slow=setTimeout(()=>{if(st0==='load')show('bad')},20000);
-  try{while(!window.FBX)await new Promise(r=>setTimeout(r,20));fx=await window.FBX}catch{clearTimeout(slow);return show('bad')}
+async function go(){const old=snap.get();let seen=!!(old?.me?.uid&&old.real?.app?.cfg);
+  if(seen){real={...blank(),...old.real};okd=new Set(Object.keys(real));Object.assign(ui,{role:old.me.role,kid:old.me.kid||null})}
+  show(seen?'in':'load');const bad=()=>{if(seen)toast('연결이 늦어요. 지난번 화면을 보여 주고 있어요.');else show('bad')};
+  let slow=setTimeout(()=>{if(!lv&&st0!=='out')bad()},20000);
+  try{while(!window.FBX)await new Promise(r=>setTimeout(r,20));fx=await window.FBX}catch{clearTimeout(slow);return bad()}
   if(!fx){clearTimeout(slow);return show('none')}
-  fx.watch(async user=>{un?.();un=null;me=null;real=blank();okd=new Set();if(!fake){close();Object.assign(ui,{role:null,kid:null,tab:'home'})}
-    try{if(!user){canSign=!await fx.hasOwner();clearTimeout(slow);return show('out')}
-      show('load');const r=await fx.role(user);clearTimeout(slow);
-      if(!r){const kd=/@kid\./.test(user.email||'');await fx.logout();toast(kd?'비밀번호가 바뀌었어요. 부모님께 새 비밀번호를 여쭤 보세요.':'아직 연결되지 않은 계정이에요. 먼저 가입한 부모님이 규칙 화면에서 추가해 주세요.');return}
-      me=r;if(!fake)Object.assign(ui,{role:r.role,kid:r.kid||null});show('in');loadPars();
-      un=fx.listen(r,(col,v)=>{real[col]=v;okd.add(col);if(!fake)render()},e=>{if(!me)return;if(e?.code==='permission-denied'&&!me.owner){fx.logout();return}toast('저장소 연결이 끊겼어요. 페이지를 다시 열어 주세요.')});
-    }catch{clearTimeout(slow);show('bad')}})}
+  const kick=async user=>{const kd=/@kid\./.test(user.email||'');await fx.logout();toast(kd?'비밀번호가 바뀌었어요. 부모님께 새 비밀번호를 여쭤 보세요.':'아직 연결되지 않은 계정이에요. 먼저 가입한 부모님이 규칙 화면에서 추가해 주세요.')};
+  fx.watch(async user=>{un?.();un=null;me=null;live(false);const same=seen&&user&&user.uid===old.me.uid;
+    if(!same){seen=false;snap.del();real=blank();okd=new Set();if(!fake){close();Object.assign(ui,{role:null,kid:null,tab:'home'})}}
+    try{if(!user){clearTimeout(slow);show('out');canSign=false;
+        fx.hasOwner().then(o=>{if(o||me||st0!=='out')return;canSign=true;const l=$('li')?.value,p=$('lp')?.value;show('out');if($('li')){$('li').value=l||'';$('lp').value=p||''}}).catch(()=>{});return}
+      if(!same)show('load');const r=same?old.me:await fx.role(user);
+      if(!r)return kick(user);
+      if(same)fx.role(user).then(x=>{if(!x)return kick(user);if(x.role!==r.role||x.kid!==r.kid){snap.del();location.reload()}}).catch(()=>{});
+      me=r;if(!fake&&!same)Object.assign(ui,{role:r.role,kid:r.kid||null});if(!same)show('in');loadPars();const got=new Set();
+      un=fx.listen(r,(col,v)=>{real[col]=v;okd.add(col);got.add(col);if(got.size===4&&!lv){clearTimeout(slow);live(true)}if(lv)snap.put();if(!fake)render()},e=>{if(!me)return;if(e?.code==='permission-denied'&&!me.owner){fx.logout();return}toast('저장소 연결이 끊겼어요. 페이지를 다시 열어 주세요.')});
+    }catch{clearTimeout(slow);bad()}})}
 go();
 let last=day(Date.now());setInterval(()=>{if(day(Date.now())!==last){last=day(Date.now());render()}},60000);
 }

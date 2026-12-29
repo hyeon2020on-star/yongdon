@@ -3,7 +3,7 @@ const V='13.5.1',B=`https://www.gstatic.com/firebasejs/${V}/firebase-`;
 const FBX=(async()=>{
   if(!window.FB)return null;
   const[a,u,f]=await Promise.all([import(B+'app.js'),import(B+'auth.js'),import(B+'firestore.js')]);
-  const app=a.initializeApp(window.FB),auth=u.getAuth(app),fs=f.getFirestore(app),emu=window.FB_EMU;
+  const app=a.initializeApp(window.FB),auth=u.initializeAuth(app,{persistence:[u.indexedDBLocalPersistence,u.browserLocalPersistence]}),fs=f.getFirestore(app),emu=window.FB_EMU;
   if(emu){u.connectAuthEmulator(auth,'http://127.0.0.1:9099',{disableWarnings:true});f.connectFirestoreEmulator(fs,'127.0.0.1',8080)}
   const d=p=>f.doc(fs,p),get=async p=>{const s=await f.getDoc(d(p));return s.exists()?s.data():null};
   const rnd=()=>[...crypto.getRandomValues(new Uint8Array(12))].map(x=>x.toString(16).padStart(2,'0')).join('');
@@ -17,8 +17,8 @@ const FBX=(async()=>{
   const X={me:null,
     hasOwner:async()=>!!await get('app/owner'),
     watch(cb){return u.onAuthStateChanged(auth,cb)},
-    async role(user){const o=await get('app/owner');if(o?.uid===user.uid)return{role:'par',owner:true,uid:user.uid,email:user.email};
-      const m=await get('members/'+user.uid);if(m?.par)return{role:'par',uid:user.uid,email:user.email};if(m)return{role:'kid',kid:m.kid};
+    async role(user){const[o,m]=await Promise.all([get('app/owner'),get('members/'+user.uid)]);if(o?.uid===user.uid)return{role:'par',owner:true,uid:user.uid,email:user.email};
+      if(m?.par)return{role:'par',uid:user.uid,email:user.email};if(m)return{role:'kid',kid:m.kid,uid:user.uid};
       if(!o&&!/@kid\./.test(user.email||'')){await f.setDoc(d('app/owner'),{uid:user.uid});return{role:'par',owner:true,uid:user.uid,email:user.email}}return null},
     async login(id,pw){let e=id;if(!id.includes('@')){const l=await get('logins/'+await hash(id));if(!l)throw{code:'auth/invalid-credential'};e=l.e}
       await u.signInWithEmailAndPassword(auth,e,pw)},
