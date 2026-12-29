@@ -8,7 +8,7 @@ const star=(x,y,r,f,e='')=>`<polygon points="${Array.from({length:10},(_,i)=>{co
 const B={cal:['꾸준 뱃지','하루도 빠짐없이 일을 이어 간 날','일',[3,7,14,30]],heart:['사랑 뱃지','돈 없이 가족을 도운 일','번',[5,20,50,100]],flag:['도전 뱃지','끝까지 해낸 특별미션','개',[1,3,7,15]],star:['소원 뱃지','노력해서 이룬 소원','개',[1,3,6,10]],pig:['저금 뱃지','저금을 꺼내지 않고 지킨 달','달',[1,3,6,12]],cup:['목표 뱃지','돈을 모아서 산 목표','개',[1,2,4,7]]};
 const TI=['','나무','동','은','금'],R=[['새싹 일꾼',0],['꼬마 일꾼',10],['든든 일꾼',40],['으뜸 일꾼',100],['대장 일꾼',200],['전설 일꾼',365]];
 // 테두리, 안쪽 테, 바탕, 그림
-const C=[['#c9c2b0','#d9d3c4','#e9e5da','#b5ae9c'],['#7d5230','#a9733f','#d9a86c','#5b3a1f'],['#a34f22','#d27a3f','#f3b98b','#7a3412'],['#7d8c9c','#b4c1cd','#eef3f7','#4f6072'],['#c98a00','#ffc31f','#fff0a8','#9a5b00']];
+const C=[['#c9c2b0','#d9d3c4','#e9e5da','#8d8570'],['#7d5230','#a9733f','#d9a86c','#5b3a1f'],['#a34f22','#d27a3f','#f3b98b','#7a3412'],['#7d8c9c','#b4c1cd','#eef3f7','#4f6072'],['#c98a00','#ffc31f','#fff0a8','#9a5b00']];
 const I={cal:f=>`<rect x="-15" y="-12" width="30" height="27" rx="4" fill="#fff" stroke="${f}" stroke-width="3"/><path d="M-15-12h30v8h-30z" fill="${f}"/>`+ln('M-8-16v7M8-16v7M-7 5l5 5 10-10',f,3.5),
  heart:f=>p('M0 16C-32-4-15-24 0-9 15-24 32-4 0 16z','#e5484d',`stroke="${f}" stroke-width="2.5"`)+ln('M-11-6q2-5 6-4','#fff',2.5),
  flag:f=>p('M-9-15l24 8-24 9z','#2459cf',`stroke="${f}" stroke-width="2.5" stroke-linejoin="round"`)+ln('M-9-17v34',f,4),
@@ -20,7 +20,7 @@ function bg(k,t){const[a,b,d,f]=C[t];let o='';
   if(t===3)o+=Array.from({length:12},(_,i)=>{const q=i*Math.PI/6;return c(+(33*Math.cos(q)).toFixed(1),+(33*Math.sin(q)).toFixed(1),6,a)}).join('');
   o+=c(0,0,35,a,t?'':'stroke="#a89f88" stroke-width="2" stroke-dasharray="5 5"')+c(0,0,31,b)+c(0,0,25,d);
   if(t===1)o+=ln('M-27-12q8 4 6 14M26-14q-7 8-3 18M-18 21q10-3 18 1',a,1.6);
-  o+=`<g ${t?'':'opacity=".45"'}>${I[k](f)}</g>`;if(t>1)o+=ln('M-24-15q6-9 15-12','#fffc',4);
+  o+=`<g ${t?'':'opacity=".75"'}>${I[k](f)}</g>`;if(t>1)o+=ln('M-24-15q6-9 15-12','#fffc',4);
   if(t>3)o+=star(27,-27,8,'#fff');return o}
 const badge=(k,t)=>svg(bg(k,t),'-44 -44 88 100');
 const F='#b9783f',L='#e9c393',E='#8a5526',K='#2b1c10';
