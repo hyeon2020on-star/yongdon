@@ -12,12 +12,14 @@ const FBX=(async()=>{
   // 인터넷이 잠시 느려도 화면이 멈추지 않게, 6초가 지나면 저장 대기로 넘긴다
   const wait=p=>Promise.race([p,new Promise(r=>setTimeout(r,6000))]);
   const online=()=>{if(navigator.onLine===false)throw{code:'offline'}};
+  // 지금 로그인한 계정은 그대로 두고 옆에서 다른 계정을 만든다
+  const side=a2=>{const au=u.initializeAuth(a2,{persistence:u.inMemoryPersistence});if(emu)u.connectAuthEmulator(au,'http://127.0.0.1:9099',{disableWarnings:true});return au};
   const X={me:null,
     hasOwner:async()=>!!await get('app/owner'),
     watch(cb){return u.onAuthStateChanged(auth,cb)},
-    async role(user){const o=await get('app/owner');if(o?.uid===user.uid)return{role:'par'};
-      const m=await get('members/'+user.uid);if(m)return{role:'kid',kid:m.kid};
-      if(!o&&!/@kid\./.test(user.email||'')){await f.setDoc(d('app/owner'),{uid:user.uid});return{role:'par'}}return null},
+    async role(user){const o=await get('app/owner');if(o?.uid===user.uid)return{role:'par',owner:true,uid:user.uid,email:user.email};
+      const m=await get('members/'+user.uid);if(m?.par)return{role:'par',uid:user.uid,email:user.email};if(m)return{role:'kid',kid:m.kid};
+      if(!o&&!/@kid\./.test(user.email||'')){await f.setDoc(d('app/owner'),{uid:user.uid});return{role:'par',owner:true,uid:user.uid,email:user.email}}return null},
     async login(id,pw){let e=id;if(!id.includes('@')){const l=await get('logins/'+await hash(id));if(!l)throw{code:'auth/invalid-credential'};e=l.e}
       await u.signInWithEmailAndPassword(auth,e,pw)},
     signup:(e,p)=>u.createUserWithEmailAndPassword(auth,e,p),
@@ -28,11 +30,19 @@ const FBX=(async()=>{
       if(own&&old?.h!==h)throw{code:'dup'};if(!old&&!pw)return;
       let e=old?.e,uid=old?.uid;const b=f.writeBatch(fs);
       if(pw){e=rnd()+'@kid.'+window.FB.projectId+'.firebaseapp.com';const a2=a.initializeApp(window.FB,'mk'+rnd());
-        try{const au=u.initializeAuth(a2,{persistence:u.inMemoryPersistence});if(emu)u.connectAuthEmulator(au,'http://127.0.0.1:9099',{disableWarnings:true});
+        try{const au=side(a2);
           uid=(await u.createUserWithEmailAndPassword(au,e,pw)).user.uid;await u.signOut(au)}finally{a.deleteApp(a2).catch(()=>{})}
         if(old)b.delete(d('members/'+old.uid));b.set(d('members/'+uid),{kid:k})}
       if(old&&old.h!==h)b.delete(d('logins/'+old.h));
       b.set(d('logins/'+h),{e});b.set(d('accts/'+k),{h,e,uid});await b.commit()},
+    // 이미 가입한 이메일이면 그 비밀번호로 확인하고 연결한다
+    async addParent(n,e,pw){online();await f.getDocs(f.query(f.collection(fs,'members'),f.where('par','==',true)));
+      const a2=a.initializeApp(window.FB,'mk'+rnd());let uid;
+      try{const au=side(a2);try{uid=(await u.createUserWithEmailAndPassword(au,e,pw)).user.uid}catch(x){if(x.code!=='auth/email-already-in-use')throw x;uid=(await u.signInWithEmailAndPassword(au,e,pw)).user.uid}await u.signOut(au)}finally{a.deleteApp(a2).catch(()=>{})}
+      if(uid===auth.currentUser.uid||uid===(await get('app/owner'))?.uid)throw{code:'same'};
+      await f.setDoc(d('members/'+uid),{par:true,n,e})},
+    offParent:uid=>f.deleteDoc(d('members/'+uid)),
+    parents:async()=>(await f.getDocs(f.query(f.collection(fs,'members'),f.where('par','==',true)))).docs.map(x=>({...x.data(),uid:x.id})),
     put(col,id,data){online();return wait(f.setDoc(d(col+'/'+id),data,{merge:true}))},
     listen(me,on,bad){const c=n=>f.collection(fs,n),all=s=>Object.fromEntries(s.docs.map(x=>[x.id,x.data()])),L=[];
       const w=(col,ref,m)=>L.push(f.onSnapshot(ref,s=>on(col,m(s)),bad));

@@ -3,12 +3,13 @@ service cloud.firestore {
   match /databases/{db}/documents {
     function D(c, i) { return get(/databases/$(db)/documents/$(c)/$(i)).data; }
     function in_() { return request.auth != null; }
-    // 부모님: 맨 처음 등록한 계정 하나
-    function par() { return in_() && exists(/databases/$(db)/documents/app/owner)
+    // 부모님: 맨 처음 등록한 계정과, 그 계정이 추가한 다른 부모님
+    function owner() { return in_() && exists(/databases/$(db)/documents/app/owner)
       && get(/databases/$(db)/documents/app/owner).data.uid == request.auth.uid; }
+    function par() { return owner() || (in_() && exists(mem()) && get(mem()).data.get('par', false) == true); }
     // 아이: 부모님이 만들어 준 계정
     function mem() { return /databases/$(db)/documents/members/$(request.auth.uid); }
-    function kid(k) { return in_() && exists(mem()) && get(mem()).data.kid == k; }
+    function kid(k) { return in_() && exists(mem()) && get(mem()).data.get('kid', '') == k; }
     function anyKid() { return in_() && exists(mem()); }
 
     match /app/owner {
@@ -17,7 +18,7 @@ service cloud.firestore {
         && request.resource.data.keys().hasOnly(['uid']) && request.resource.data.uid == request.auth.uid;
     }
     match /app/cfg { allow get: if par() || anyKid(); allow write: if par(); }
-    match /members/{uid} { allow get: if par() || (in_() && request.auth.uid == uid); allow write: if par(); }
+    match /members/{uid} { allow get: if par() || (in_() && request.auth.uid == uid); allow list: if par(); allow write: if par(); }
     match /logins/{h} { allow get: if true; allow write: if par(); }
     match /accts/{k} { allow read, write: if par(); }
     match /chores/{c} { allow read: if par() || anyKid(); allow write: if par(); }
